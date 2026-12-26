@@ -1,11 +1,17 @@
 """Very long digit strings (Python 3.12 raises ValueError above 4300 digits) never give a 500."""
 
+import importlib
+import pkgutil
+
 import pytest
+from starlette.convertors import IntegerConvertor
 
 from conftest import csrf_of, sm_of
 from factories import make_article
 from reprintbuddy.domain import catalog
 from reprintbuddy.domain.catalog import BaseInput, ChoiceInput, ChoiceOptionInput, SetInput
+from reprintbuddy.web import routes
+from reprintbuddy.web.path_numbers import BoundedInt
 
 LONG = "9" * 5000
 
@@ -82,3 +88,18 @@ def test_post_paths_with_long_numbers_are_404(seeded, path):
     client, *_ = seeded
     data = {"csrf_token": csrf_of(client, "/orders"), "form_token": "x"}
     assert client.post(path.format(LONG), data=data).status_code == 404
+
+
+def test_every_router_has_the_bounded_numbers_from_its_import_on():
+    """p792: FastAPI builds the path rule when a router is written, and newer versions keep it at `include_router`
+    instead of building it again. Registered after the import of the pages, the bounded rule came too late."""
+    pages = [importlib.import_module(m.name) for m in pkgutil.walk_packages(routes.__path__, routes.__name__ + ".")]
+    seen = [
+        (route.path, type(convertor).__name__)
+        for page in pages if hasattr(page, "router")
+        for route in page.router.routes
+        for convertor in getattr(route, "param_convertors", {}).values()
+        if isinstance(convertor, (BoundedInt, IntegerConvertor))
+    ]
+    assert len(seen) > 45  # all pages with a number in their path were found, the ones in sub-folders too
+    assert [path for path, kind in seen if kind != "BoundedInt"] == []
