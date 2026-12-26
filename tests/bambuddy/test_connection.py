@@ -1,4 +1,5 @@
 import httpx
+import pytest
 from conftest import REQUIRED, auth_me
 
 from reprintbuddy.bambuddy.connection import REQUIRED_PERMISSIONS, ConnectionCheck, check_connection
@@ -66,11 +67,20 @@ async def test_read_own_is_not_enough(respx_mock):
     assert result.owner == "reprintbuddy"
 
 
-async def test_legacy_read_names_accepted(respx_mock):
-    # Spec 14: until the first live test shows the real names, the older names count.
-    permissions = ["library:read" if p == "library:read_all" else p for p in REQUIRED]
-    permissions = ["queue:read" if p == "queue:read_all" else p for p in permissions]
+@pytest.mark.parametrize("right", ["library:read_all", "queue:read_all"])
+async def test_the_older_read_names_do_not_count(respx_mock, right):
+    """p710: Bambuddy still offers "Read Library" and "Read Queue" in its group editor, but its pages ask for
+    "read all" or "read own" and answer 403 to the older names (Spec 11.3 a). The check said all is well."""
+    older = right.removesuffix("_all")
+    permissions = [older if p == right else p for p in REQUIRED]
     respx_mock.get(ME).respond(200, json=auth_me(permissions=permissions))
+    result = await run()
+    assert (result.ok, result.reason, result.missing) == (False, "missing_permissions", (right,))
+    assert older in result.granted
+
+
+async def test_an_older_read_name_beside_the_right_one_does_no_harm(respx_mock):
+    respx_mock.get(ME).respond(200, json=auth_me(permissions=[*REQUIRED, "library:read", "queue:read"]))
     assert (await run()).ok is True
 
 
