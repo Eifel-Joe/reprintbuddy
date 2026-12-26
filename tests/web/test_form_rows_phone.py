@@ -29,6 +29,7 @@ def _first_rem(columns: str) -> float:
     return float(re.match(r"([\d.]+)rem", columns).group(1))
 
 
+PHONE = "(max-width: 480px)"
 PHONE_FINGER = "(pointer: coarse) and (max-width: 480px)"
 
 
@@ -39,6 +40,17 @@ def test_quantity_column_has_room_for_the_arrows_and_a_four_digit_number():
     assert width - ARROWS_REM >= 3.5, width  # "1000", the padding and a margin for wider fonts beside the arrows
 
 
+def test_every_number_field_has_room_beside_the_arrows_for_a_finger():
+    """p791: the rule sits at the field itself, so no place can be forgotten (three were: the queue's menu, the
+    reorder suggestions, the purchased parts). `tools/measure_number_fields.py` measures them all."""
+    rule = next(b for b in _media_blocks("(pointer: coarse)") if ".spin-btns {" in b)
+    least = re.search(r"\.spin \{ min-width: min\(([\d.]+)rem, 100%\); \}", rule)
+    assert least and float(least.group(1)) - ARROWS_REM >= 3.5
+    assert re.search(r"\.spin > input \{[^}]*flex-grow: 1", rule)  # the field fills the wrapper, not only the wrapper grows
+
+
 def test_variant_table_takes_two_lines_on_a_phone():
-    columns = _columns(_media_blocks(PHONE_FINGER)[-1], ".assembled-variant")
-    assert columns == "repeat(2, minmax(0, 1fr))"  # number and stock, then minimum and buffer
+    narrow = [b for b in _media_blocks(PHONE) if ".assembled-variant {" in b]  # with a finger and with a mouse (p782)
+    assert len(narrow) == 1
+    assert _columns(narrow[0], ".assembled-variant") == "repeat(2, minmax(0, 1fr))"  # number and stock, then minimum and buffer
+    assert not any(".assembled-variant" in b for b in _media_blocks(PHONE_FINGER))  # one rule for both

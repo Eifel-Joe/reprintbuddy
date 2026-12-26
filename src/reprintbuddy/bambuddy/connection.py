@@ -64,14 +64,6 @@ SATISFIED_BY: dict[str, tuple[str, ...]] = {WITHDRAW_PERMISSION: (WITHDRAW_PERMI
 # What the page after a good check needs to know of the granted rights (kept in the session cookie).
 REMEMBERED_PERMISSIONS: tuple[str, ...] = (*OPTIONAL_PERMISSIONS, _WITHDRAW_ALL)
 
-# Assumption until the first live test shows the names Bambuddy really reports (Spec 14):
-# for the two "read all" rights, the older name without the suffix counts as well.
-# `…:read_own` never does.
-_LEGACY_NAMES: dict[str, str] = {
-    "library:read_all": "library:read",
-    "queue:read_all": "queue:read",
-}
-
 # How Bambuddy's group editor names each right (generated server-side in English only,
 # backend/app/api/routes/groups.py `_permission_label`). Shown small below the translated text.
 EDITOR_LABELS: dict[str, str] = {
@@ -167,11 +159,16 @@ class ConnectionCheck:
 
 
 def _missing(granted: frozenset[str]) -> tuple[str, ...]:
-    def has(required: str) -> bool:
-        legacy = _LEGACY_NAMES.get(required)
-        return required in granted or (legacy is not None and legacy in granted)
+    """The required rights that are not there, each by its exact name.
 
-    return tuple(required for required in REQUIRED_PERMISSIONS if not has(required))
+    Root (p710): the older names `library:read` and `queue:read` counted as "read all", an assumption from
+    before the first live test. Bambuddy still offers them in its group editor, but its library and queue
+    ask for `…:read_all` or `…:read_own` (`require_ownership_permission`) and answer 403 without one. So the
+    check said all is well while no print file could be read. Rejected: accepting an older name with a
+    notice; it opens nothing, so there is nothing to accept.
+    Test: test_connection.py::test_the_older_read_names_do_not_count.
+    """
+    return tuple(required for required in REQUIRED_PERMISSIONS if required not in granted)
 
 
 def _group_names(groups: object) -> list[str]:

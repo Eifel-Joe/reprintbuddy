@@ -951,9 +951,12 @@ body.queue-dragging { cursor: grabbing; user-select: none; -webkit-user-select: 
    "100% of its box" in the rule above, shrank with it: 500 showed as "50", the last digit behind the spin arrows
    (measured at 1024 px: 9 px of room for a text 24 px wide). The field keeps its width of 6.5rem (the wrapper of
    the arrows, spinbox.js, and the box keep it too); the hint gives way, it wraps. Below 900 px the rows wrap and
-   the field fills its row, as before. Test: test_number_fields_fit.py. */
+   the field fills its row, as before.
+   p780: a switch has a fixed width, so it did not shrink with its box but stood over the edge of the card, up to
+   33 px. Its box keeps its width as well. Rejected: `overflow: hidden` on the box, it cuts the switch off.
+   Test: test_number_fields_fit.py. */
 @media (min-width: 900px) {
-  .setting-control:has(input[type="number"]) { flex: 0 0 auto; }
+  .setting-control:has(input[type="number"], input.switch, .switch-btn) { flex: 0 0 auto; }
   .setting-control .spin { flex: none; }
   .setting-control input[type="number"]:not([type="checkbox"]):not([type="file"]) { width: 6.5rem; }
 }
@@ -1009,6 +1012,17 @@ body.queue-dragging { cursor: grabbing; user-select: none; -webkit-user-select: 
 /* the cross shows alone; the word and the part's name stay in the accessible name */
 .part-row .icon-btn > span:not([data-parts-name]) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .parts-list > .btn { display: inline-flex; gap: 0.4rem; align-items: center; justify-content: center; min-height: 2.75rem; }
+/* With a finger a number field is 9rem wide (p791, spinbox below): the column follows. On a phone the part takes
+   the line above the quantity; beside 9rem its name would be cut. */
+@media (pointer: coarse) {
+  .part-head, .part-row { grid-template-columns: minmax(0, 1fr) 9rem 2.75rem; }
+}
+@media (pointer: coarse) and (max-width: 480px) {
+  .part-row { grid-template-columns: minmax(0, 1fr) 2.75rem; }
+  .part-row select { grid-column: 1 / -1; }
+  .part-head { grid-template-columns: minmax(0, 1fr); gap: 0; } /* the names in two lines, like the fields */
+  .part-head > span:empty { display: none; }
+}
 
 /* ---- base parts and choice parts of a set (templates/set_form.html) -------- */
 
@@ -1035,7 +1049,7 @@ body.queue-dragging { cursor: grabbing; user-select: none; -webkit-user-select: 
 @media (prefers-reduced-motion: reduce) { .more-added { animation: none; } }
 #more-new { scroll-margin-top: 6rem; }
 @media (max-width: 480px) {
-  .set-base { grid-template-columns: 4.5rem minmax(0, 1fr); }
+  .set-base { grid-template-columns: 5.5rem minmax(0, 1fr); } /* four digits beside the arrows (p782) */
   .set-choice { grid-template-columns: minmax(0, 1fr) 6.5rem; }
 }
 
@@ -1049,16 +1063,16 @@ body.queue-dragging { cursor: grabbing; user-select: none; -webkit-user-select: 
 .build-form .qty-input { width: 4.5rem; min-height: 2.5rem; }
 @media (max-width: 480px) {
   .assembled-option { padding-left: 0.5rem; }
-  .assembled-variant { grid-template-columns: minmax(0, 1fr) 3rem 4.5rem 4.5rem; }
+  .assembled-variant { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-/* A phone used with a finger: the arrows of a number field sit side by side and take 5.5rem (spinbox,
-   below). The quantity column of a row gets room for them and a four-digit number; the variant table
-   takes two lines per variant, number and stock above, minimum and buffer below (p390). Replaced:
-   4.5rem columns, where the field reached into the drop-down and the arrows covered the number.
-   Tests: tests/web/test_form_rows_phone.py. */
+/* A narrow window: the variant table (above) takes two lines per variant, number and stock above, minimum and
+   buffer below. p390 did so for a finger only; with a mouse the columns of 4.5rem still cut a four-digit number
+   (p782). Rejected: wider columns in one line, they leave the article number no room.
+   Used with a finger, the arrows of a number field sit side by side and take 5.5rem (spinbox, below), so the
+   quantity column of a row gets room for them and a four-digit number (p390).
+   Tests: tests/web/test_form_rows_phone.py, tests/test_number_fields_fit.py. */
 @media (pointer: coarse) and (max-width: 480px) {
   .set-base { grid-template-columns: 9rem minmax(0, 1fr); }
-  .assembled-variant { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* ---- suppliers of a part (templates/part_form.html) ----------------------- */
@@ -1321,9 +1335,15 @@ textarea.address { resize: none; min-height: 5.5rem; overflow-wrap: anywhere; wo
 .spin-down::before { transform: translateY(-2px) rotate(45deg); }
 .spin-btn:hover:not(:disabled) { color: var(--text); background: var(--hover-soft); }
 .spin-btn:disabled { opacity: 0.3; cursor: default; }
-/* A finger: both arrows side by side, each at least 44 px wide, still on the right of the field. */
+/* A finger: both arrows side by side, each at least 44 px wide, still on the right of the field.
+   p791: they take 5.5rem, and a field of 5 or 6rem had no room left for the number, it did not show at all (prints
+   in the menu of the queue, packs of a reorder suggestion, quantity of a purchased part). So the field is at least
+   9rem wide, or as wide as its column. Rejected: a width at each place; p390 did that for the rows of sets and
+   missed these three. Test: tests/test_number_fields_fit.py. */
 @media (pointer: coarse) {
-  .spin > input { padding-right: 5.5rem; min-height: 2.75rem; }
+  .spin { min-width: min(9rem, 100%); }
+  .menu-prints { flex-wrap: wrap; } /* the button goes below the wider field, not over the edge of the menu */
+  .spin > input { padding-right: 5.5rem; min-height: 2.75rem; flex-grow: 1; }
   .spin-btns { flex: 0 0 5.5rem; margin-left: -5.5rem; margin-right: 0; flex-direction: row; padding: 0; }
   .spin-btn { min-width: 2.75rem; min-height: 2.75rem; border-radius: 0; }
 }
