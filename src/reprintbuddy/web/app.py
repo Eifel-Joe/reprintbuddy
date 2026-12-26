@@ -13,7 +13,6 @@ from typing import Any, Callable
 import httpx
 from fastapi import FastAPI, Request
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from starlette.convertors import Convertor, register_url_convertor
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.responses import FileResponse, Response
 from starlette.staticfiles import StaticFiles
@@ -89,22 +88,6 @@ from reprintbuddy.web.routes import ui as ui_routes
 log = logging.getLogger("reprintbuddy.app")
 WEB_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = WEB_DIR / "templates"
-
-
-class BoundedInt(Convertor[int]):
-    """`{id:int}` in a path: at most 18 digits. Longer numbers name nothing that exists (404),
-    instead of raising in `int()` (above 4300 digits) or in SQLite (from 2**63)."""
-
-    regex = "[0-9]{1,18}"
-
-    def convert(self, value: str) -> int:
-        return int(value)
-
-    def to_string(self, value: int) -> str:
-        return str(int(value))
-
-
-register_url_convertor("int", BoundedInt())
 SESSION_COOKIE = "reprintbuddy_session"
 
 # Plan B4 decision 13: after every successful write the engine ticks once (rule 7.1 and
